@@ -307,6 +307,26 @@ for f each of the three displacement components `ux`, `uy`, `uz` and the six ten
 
 Written to the run folder: `fourier.csv`, one row per solve, field and reciprocal vector, and one complex column per mode (`1.5e-09-2.1e-10j`, read back by Python's `complex()` or `numpy.loadtxt(..., dtype=complex)`); `fourier_degeneracy.csv` beside it; and the arrays `fourier` (sweep value, wavevector, mode, G, field), `fourier_orders` and `fourier_g` in `results.npz`. The components are computed during the run, so they cost nothing beyond it but cannot be added to results afterwards.
 
+### Boundary displacement
+
+`[solid.problem.boundary]`, optional (eigenfrequency problems): the displacement of every mode at the quadrature points of a part of the outer boundary, for surface integrals whose weight is computed outside SolidOcean (an optical field on the walls of a hole, say).
+
+| key | default | meaning |
+|---|---|---|
+| `faces` | `["all"]` | bounding-box faces (`xmin` … `zmax`) or `"all"`, as in a condition's selection |
+| `on` | `""` | an object or material: only its outer surface |
+| `box` | none | only the triangles inside this box (`min`, `max`) |
+| `periodic` | `false` | keep the faces the lattice pairs. They are where the unit cell is cut, not free surfaces, and a periodic integrand cancels between each pair, so by default they are left out |
+| `enabled` | `true` | `false` keeps the setting in the file without computing anything |
+
+For the selected boundary triangles the run writes the points of the surface quadrature (the same rule as the surface reductions), their outward unit normals, their weights (the area element included, so Σ weights is the area) and u at every point for every mode, so that
+
+$$\int w(r)\, (u \cdot n)\, dA \approx \sum_q \text{weights}_q\, w(\text{points}_q)\, (u_q \cdot \text{normals}_q)$$
+
+for any w. u is the full Bloch field as solved, e^{i**k**·r} included, normalised exactly as the [Fourier components](#fourier-components) are (unit modal mass, the same phase), so the two outputs of one run are in the same units and phase, mode by mode. By the divergence theorem, Σ weights (u·n) e^{−i**k**·r} = V [tr ŝ_strain(0) − i **k**·ŝ_u(0)], which ties the two outputs together and is how they are tested.
+
+Written to the run folder as `boundary.npz` (with `data` in `[output] contents`), per value i of the variable sweep, since each value may have its own mesh: `points_i` (P, 3) and `normals_i` (P, 3) in SI, `weights_i` (P,) in m², and `u_i` (wavevector, mode, P, 3) in single precision (NaN for modes not solved for). It takes about 24 bytes per point, mode and wavevector: 20,000 points, 50 modes and 18 wavevectors are 430 MB.
+
 ### Wavevector mesh
 
 `[solid.problem.kmesh]`, needed by a coherent heat conduction problem: the mesh of the Brillouin zone the bands are computed on.
