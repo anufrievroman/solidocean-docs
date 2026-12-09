@@ -351,6 +351,8 @@ Boundary conditions (solid mechanics and heat transfer) act on a selection of th
 
 So `faces = ["zmax"]`, `on = "Pad"` is the top of a pad; `faces = ["all"]`, `on = "Pad"` its top and sides; `faces = ["all"]` with a flat `box` at z = t/2 every face lying in that plane.
 
+Exception: a heat-transfer `temperature` or `flux` condition with `on` also acts on the object's interfaces with other objects, since a heat source or a held temperature makes sense inside the structure (a heater film between two layers, an embedded heater). There `faces = ["zmin"]`, `on = "Pad"` is the bottom of a pad bonded to a membrane, and `faces = ["all"]`, `on = "Pad"` its whole surface, bottom included. A flux on an interface with a [thermal contact](#thermal-contacts) enters on the side of the object `on`. `convection` and `radiation` act only on the outer surface.
+
 ## Heat transfer
 
 `[heat]`, for `physics = "heat"`.
