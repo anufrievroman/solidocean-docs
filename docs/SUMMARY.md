@@ -11,6 +11,7 @@
 * [Formalism](physics/README.md)
   * [Heat transfer](physics/heat-transfer.md)
   * [Solid mechanics](physics/solid-mechanics.md)
+  * [Electric currents](physics/electric-currents.md)
 * [Validation](validation/README.md)
   * [Full report](validation/report.md)
 * [Licenses](licenses.md)

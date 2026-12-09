@@ -19,6 +19,7 @@ A model solves **one physics**, chosen by `physics` in `[project]`:
 
 * [**Solid mechanics**](solid-mechanics.md) — `physics = "solid"`: the vector elastodynamic operator. Eigenfrequencies and phonon dispersion, stationary loads, and the driven harmonic response.
 * [**Heat transfer**](heat-transfer.md) — `physics = "heat"`: the scalar Fourier operator. Stationary, transient, frequency-domain and hydrodynamic conduction.
+* [**Electric currents**](electric-currents.md) — `physics = "electric"`: the same scalar operator with the electrical conductivity. Direct currents in conductors, resistances and Joule heat.
 
 {% hint style="info" %}
 Everything internal, and every result file, is in **SI units**. Inputs may be written in any unit (`500[nm]`, `165.7[GPa]`, `1[W/m]`) and are converted on the way in; the preferred units of a project only change how numbers are displayed.
@@ -53,17 +54,17 @@ Because meshes grade, the nominal `max_size` is not the element size that govern
 
 ## Materials
 
-A material carries whatever the physics needs: elastic constants and density for solid mechanics, thermal conductivity and heat capacity for heat transfer. Elastic models are `isotropic` (E, ν), `cubic`, `hexagonal` or fully `anisotropic` (the Voigt stiffness), and crystals can be **rotated** relative to the global axes, which transforms the stiffness and the anisotropic conductivity together.
+A material carries whatever the physics needs: elastic constants and density for solid mechanics, thermal conductivity and heat capacity for heat transfer, electrical conductivity for electric currents. Elastic models are `isotropic` (E, ν), `cubic`, `hexagonal` or fully `anisotropic` (the Voigt stiffness), and crystals can be **rotated** relative to the global axes, which transforms the stiffness and the anisotropic conductivity together.
 
 A built-in library provides starting values, each of which can be overridden key by key:
 
 | Crystals                                                                  | Metals and glass                                             |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Si, Diamond, Ge, GaAs, 3C-SiC (cubic), 4H-SiC (hexagonal, c-axis along z) | Al, Au, Cr (isotropic, polycrystalline), SiO₂ (fused silica) |
+| Si, Diamond, Ge, GaAs, 3C-SiC (cubic), 4H-SiC (hexagonal, c-axis along z) | Al, Au, Cr, Pd (isotropic, polycrystalline, with their electrical conductivity), SiO₂ (fused silica) |
 
 ## Boundary conditions and selections
 
-Both physics place their conditions on the same kind of **selection** of the outer boundary:
+Every physics places its conditions on the same kind of **selection** of the outer boundary:
 
 <table><thead><tr><th width="98.91015625">Key</th><th>Meaning</th></tr></thead><tbody><tr><td><code>faces</code></td><td>bounding-box faces (<code>xmin</code> … <code>zmax</code>), or <code>["all"]</code> for the whole outer surface</td></tr><tr><td><code>on</code></td><td>optional — an object or a material, i.e. all of its domains. Only its <strong>outer</strong> surface counts, so the bottom of a pad bonded to a membrane is inside the structure and not selected</td></tr><tr><td><code>box</code></td><td>optional box that keeps only the selected faces lying inside it; it may use variables, so it follows a sweep</td></tr></tbody></table>
 

@@ -15,12 +15,14 @@ The quickest way to a working model is a template: `solidocean --template hexago
 
 Every numeric field accepts an expression (a string) that can use variables, `pi`, math functions (`sin`, `sqrt`, …), `if(cond, a, b)` and units in square brackets directly after a value: `500[nm]`, `165.7[GPa]`, `2329[kg/m^3]`, `2*pi/a[1/m]`. A unit belongs to the value (number, name or parenthesised group) right before it, so `x / 2[um]` is x / (2 µm) and `2[um]^2` is (2 µm)². Everything is converted to SI.
 
+Electric units: `V` (`uV`, `mV`, `kV`), `A` (`pA`, `nA`, `uA`, `mA`), `ohm` or `Ω` (`mohm`, `kohm`, `Mohm`, `mΩ`, `kΩ`, `MΩ`) and `S` (`nS`, `uS`, `mS`, `kS`, `MS`), so a conductivity is `41[MS/m]` and a resistance `2[kΩ]`. `[A]` is the ampere; the ångström is `[angstrom]` or `[Å]`.
+
 ### Structure
 
-A model solves one physics, chosen by `physics` in `[project]`: `solid` (eigenfrequencies, phonon dispersion, stationary loads, driven response) or `heat` (heat conduction). The file has the sections every model shares, and one table for the physics it solves, named after it:
+A model solves one physics, chosen by `physics` in `[project]`: `solid` (eigenfrequencies, phonon dispersion, stationary loads, driven response), `heat` (heat conduction) or `electric` (direct currents in conductors). The file has the sections every model shares, and one table for the physics it solves, named after it:
 
 ```toml
-[project]          # name, description, physics = "solid" | "heat", preferred units
+[project]          # name, description, physics = "solid" | "heat" | "electric", preferred units
 [variables]
 [[materials]]
 [[objects]]
@@ -29,13 +31,14 @@ A model solves one physics, chosen by `physics` in `[project]`: `solid` (eigenfr
 [problem]          # shared by every physics: variable sweep, linear solver
 [solid]            # solid mechanics: symmetry, [[solid.conditions]], [solid.problem]
 [heat]             # heat transfer: initial values, symmetry, [[heat.conditions]], [[heat.sources]], [heat.problem]
+[electric]         # electric currents: temperature, symmetry, [[electric.conditions]] (terminals), [electric.problem]
 [output]           # where the results go and which files are written
 [[plots]]
 ```
 
 Every key must be one the section knows: a misspelt or unknown key (`radus` for `radius`, a key of another object type) stops loading with an error naming the table, the key and the nearest known one, rather than being ignored. Only `[variables]` takes any names.
 
-Templates: `empty`, `bulk`, `membrane`, `beam`, `square`, `hexagonal`, `honeycomb`, `pillars` (eigenfrequencies, dispersion), `cantilever`, `tensile` (stationary), `driven_beam` (frequency domain) for solid mechanics; `heat_empty`, `heat_bar`, `heat_convection`, `heat_pad`, `heat_radiation`, `heat_diode`, `heat_contact`, `heat_3omega`, `heat_fdtr` for heat transfer.
+Templates: `empty`, `bulk`, `membrane`, `beam`, `square`, `hexagonal`, `honeycomb`, `pillars` (eigenfrequencies, dispersion), `cantilever`, `tensile` (stationary), `driven_beam` (frequency domain) for solid mechanics; `heat_empty`, `heat_bar`, `heat_convection`, `heat_pad`, `heat_radiation`, `heat_diode`, `heat_contact`, `heat_3omega`, `heat_fdtr` for heat transfer; `electric_empty`, `electric_line`, `electric_heater` for electric currents.
 
 ## Project
 
@@ -45,7 +48,7 @@ Templates: `empty`, `bulk`, `membrane`, `beam`, `square`, `hexagonal`, `honeycom
 |---|---|
 | `name` | model name (plot titles) |
 | `description` | free text |
-| `physics` | `"solid"` (default) or `"heat"` |
+| `physics` | `"solid"` (default), `"heat"` or `"electric"` |
 | `length_unit` | preferred unit for displaying lengths and wavevectors (GUI, plots): `nm`, `um` (default), `mm`, `cm`, `m` |
 | `frequency_unit` | preferred unit for displaying frequencies (GUI, plots, `dispersion.csv`): `Hz`, `kHz`, `MHz`, `GHz` (default), `THz` |
 | `time_unit` | preferred unit for displaying times (GUI, plots): `ps`, `ns`, `us`, `ms`, `s` (default) |
@@ -68,6 +71,7 @@ The preferred units only change how values are shown: inputs accept any unit (`5
 | `k` | thermal conductivity, isotropic, e.g. `"148[W/(m*K)]"` (heat transfer only) |
 | `kxx`, `kyy`, `kzz` | anisotropic thermal conductivity in the crystal frame, instead of `k`; rotated with `rotation_deg` |
 | `cp` | specific heat capacity, e.g. `"712[J/(kg*K)]"` (transient heat transfer; also uses `rho`) |
+| `sigma` | electrical conductivity, isotropic, e.g. `"41[MS/m]"` (electric currents only). A material without it, or with 0, is an insulator. May use the temperature `T` (K), evaluated at `[electric] temperature`. The library metals carry their bulk values at 20 °C (Al 37.7, Au 41.0, Cr 7.9, Pd 9.5 MS/m); thin films conduct less, often by a factor of 1.5 to 3 |
 | `color` | optional display colour `"#rrggbb"`; empty = automatic, by the order of the materials |
 | `eta` | optional mechanical loss factor for frequency-domain problems (stiffness C (1 + iη)); may use x, y, z, e.g. `"if(x > 20[um], ((x - 20[um]) / 8[um])^2, 0)"` for an absorbing end |
 | `rotation_deg` | optional `[about_x, about_y, about_z]` in degrees (numbers or expressions, e.g. a swept variable), applied x, then y, then z. Rotates the crystal relative to the global axes; elastic constants stay in the crystal frame and the stiffness is transformed. Example: `["0", "0", "45"]` puts Si <110> along x. |
@@ -341,7 +345,7 @@ The mesh needs a lattice periodic in exactly two directions. Meshing the irreduc
 
 ## Selections
 
-Boundary conditions (solid mechanics and heat transfer) act on a selection of the outer boundary:
+Boundary conditions (solid mechanics, heat transfer and electric terminals) act on a selection of the outer boundary:
 
 | key | meaning |
 |---|---|
@@ -351,7 +355,7 @@ Boundary conditions (solid mechanics and heat transfer) act on a selection of th
 
 So `faces = ["zmax"]`, `on = "Pad"` is the top of a pad; `faces = ["all"]`, `on = "Pad"` its top and sides; `faces = ["all"]` with a flat `box` at z = t/2 every face lying in that plane.
 
-Exception: a heat-transfer `temperature` or `flux` condition with `on` also acts on the object's interfaces with other objects, since a heat source or a held temperature makes sense inside the structure (a heater film between two layers, an embedded heater). There `faces = ["zmin"]`, `on = "Pad"` is the bottom of a pad bonded to a membrane, and `faces = ["all"]`, `on = "Pad"` its whole surface, bottom included. A flux on an interface with a [thermal contact](#thermal-contacts) enters on the side of the object `on`. `convection` and `radiation` act only on the outer surface.
+Exception: a heat-transfer `temperature` or `flux` condition with `on` also acts on the object's interfaces with other objects, since a heat source or a held temperature makes sense inside the structure (a heater film between two layers, an embedded heater). There `faces = ["zmin"]`, `on = "Pad"` is the bottom of a pad bonded to a membrane, and `faces = ["all"]`, `on = "Pad"` its whole surface, bottom included. A flux on an interface with a [thermal contact](#thermal-contacts) enters on the side of the object `on`. `convection` and `radiation` act only on the outer surface. Electric terminals with `on` likewise include the object's interfaces (an electrode under a cover layer).
 
 ## Heat transfer
 
@@ -505,6 +509,53 @@ profile = { shape = "gauss", center = ["x0", "0"], fwhm = "w" }
 `[problem.sweep]` also applies to heat models (one solve per variable value). Results: `quantities.csv` (every plotted quantity per time and variable value) and `temperature.npz` (nodal temperatures, times, mesh); see `[output]`.
 
 **Heat quantities** for `[[plots]]` (`kind = "quantity"`): fields `T` (K), `Tx Ty Tz` (∇T, K/m), `qx qy qz` (heat flux −k∇T, W/m²), `x y z`, reduced with `mean()`, `integral()`, `max()`, `min()`; scalars `time` (s) and the model variables. A second argument restricts a reduction to one object or material: `mean(T, "pad")` is the average temperature of the pad, `integral(qz, "Au")` the heat flowing up through all gold. A reduction can also run over part of the outer boundary, named like the selections of conditions: `"Film:zmax"` is the zmax face of the film's bounding box, `"Film:all"` the film's whole outer surface, `"Pad:xmin,xmax"` two faces, and without an object `"zmax"` or `"all"` the model's own. Over a surface `mean()` is the area average, `integral()` the surface integral (so `integral(1, "Film:zmax")` is the area), and the outward unit normal `nx`, `ny`, `nz` is a field there. An object's outer surface excludes its interfaces with other objects, and a name that is an object or a material always means its volume. E.g. `integral(qx*nx + qy*ny + qz*nz, "xmax")` is the heat leaving through the xmax face (W), `mean(T, "Film:zmax")` the temperature of the film's top surface. E.g. the effective conductivity of a cell of length a and cross-section a·t with a temperature difference dT along x is `integral(qx) / (dT * a * t)`. Plots show the quantity against time (transient) or the swept variable; `sweep = "variable"` puts the variable on the x axis of a transient sweep.
+
+## Electric currents
+
+`[electric]`, for `physics = "electric"`.
+
+Solves ∇·(σ∇V) = 0 for the electric potential V (V) in the conductors: the materials with an electrical conductivity `sigma`. Insulators (materials without `sigma`) carry no current and are left out of the problem, so the potential is only defined in conductors that carry current: it is NaN in insulators and in conductors connected to no terminal (the field view shows them grey, line plots leave gaps). Faces without a terminal, and every face of a conductor against an insulator, are insulating (no current leaves). The model needs at least one `potential` terminal, a ground. The currents settle at once (no capacitance, no inductance), so a slowly alternating drive, as in 3ω measurements, is the stationary field scaled by the instantaneous current.
+
+| key | default | meaning |
+|---|---|---|
+| `temperature` | `"293.15[K]"` | the temperature at which a `sigma` written with `T` is evaluated, e.g. `sigma = "41[MS/m]/(1 + 3.4e-3[1/K]*(T - 293.15[K]))"`; may be a swept variable, for R(T) |
+| `symmetry` | `[]` | faces of the bounding box that are mirror planes (`xmin` … `zmax`): insulating, and left out of every terminal's selection. A plane across the current halfway between two terminals is not one of these but an equipotential: hold it at the mid potential instead |
+
+### Terminals
+
+`[[electric.conditions]]`, repeatable.
+
+| key | meaning |
+|---|---|
+| `type` | `potential` (the faces are held at a potential; 0 V is a ground) or `current` (a floating terminal that feeds a total current into the structure: its faces are an ideal contact at one potential, which follows from the solution) |
+| `faces`, `on`, `box` | the selection, see [Selections](#selections), e.g. `on = "Pad"`, `faces = ["zmax"]` is the top of a pad. Only the conducting part of the selected faces counts; a terminal touching no conductor is an error. Where potential terminals overlap, the later one wins; a current terminal must not touch another terminal |
+| `value` | `potential`: V, e.g. `"1[V]"` or `"0[V]"`; `current`: I, e.g. `"10[mA]"` (positive = into the structure) |
+| `name` | optional label (the run lists every terminal by it) |
+| `enabled` | `false` bypasses it: kept in the file, not applied (and not checked), as if deleted |
+
+```toml
+[[electric.conditions]]
+type = "current"
+name = "Current in"
+on = "Pad 1"
+faces = ["zmax"]
+value = "I0"
+
+[[electric.conditions]]
+type = "potential"
+name = "Ground"
+on = "Pad 2"
+faces = ["zmax"]
+value = "0[V]"
+```
+
+### Electric problem
+
+`[electric.problem]`: `type = "stationary"` (direct current), the only type so far.
+
+Results: `quantities.csv`, `terminals.csv` (the potential and the current of every terminal, per variable value) and `potential.npz` (nodal potentials, NaN where no current flows, the conductivity of every element and the mesh); see `[output]`. The run log lists the terminals and the power fed in, Σ V·I.
+
+**Electric quantities** for `[[plots]]`: fields `V` (V), `Ex Ey Ez` (electric field −∇V, V/m), `Jx Jy Jz` (current density σE, A/m²), `Q` (Joule heat σ|E|², W/m³) and `x y z`, reduced like the heat quantities (`mean()`, `integral()`, `max()`, `min()`, over an object or part of the boundary). `J` and `Q` are 0 outside the conductors, so their integrals over the whole model hold; `V` and `E` are NaN there, so reduce them over a conductor, e.g. `mean(V, "Line")`. E.g. `integral(Q)` is the Joule power (W), `V0^2 / integral(Q)` the resistance between a terminal at V0 and the ground, `integral(Jx*nx + Jy*ny + Jz*nz, "Pad:zmax")` the current leaving through a face (A). Templates: `electric_line` (the resistance of a line, against L/(σwt)), `electric_heater` (a heater line between contact pads, driven by a current).
 
 ## Output
 
